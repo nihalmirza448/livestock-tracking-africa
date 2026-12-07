@@ -31,6 +31,9 @@ type Basemap = "satellite" | "daily" | "streets";
 // Esri World Imagery: high-resolution imagery where ground objects are visible.
 const ESRI_IMAGERY = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 const ESRI_IMAGERY_ATTR = "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community";
+// Rural Sudan has Esri imagery only to about zoom 17; deeper tiles say "Map data not yet available".
+// Enlarge zoom-17 tiles beyond that instead of showing blank tiles.
+const ESRI_NATIVE_MAX = 17;
 // Esri reference layer: borders and place names, drawn on top of imagery.
 const ESRI_LABELS = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
 // NASA GIBS: VIIRS true-colour imagery for a given day (250 m, available since 2015-11-24).
@@ -167,7 +170,7 @@ export default function IndicatorMap({ area, lang, m, sourceNames }: Props) {
     ? { tiles: [gibsUrl(imageryDate)], attr: GIBS_ATTR.replace(/&copy;/g, "©"), max: 9 }
     : basemap === "streets"
       ? { tiles: ["a", "b", "c"].map((d) => OSM.replace("{s}", d)), attr: OSM_ATTR.replace(/<[^>]+>/g, ""), max: 19 }
-      : { tiles: [ESRI_IMAGERY], attr: ESRI_IMAGERY_ATTR.replace(/&copy;/g, "©").replace(/&mdash;/g, "—"), max: 19 };
+      : { tiles: [ESRI_IMAGERY], attr: ESRI_IMAGERY_ATTR.replace(/&copy;/g, "©").replace(/&mdash;/g, "—"), max: ESRI_NATIVE_MAX };
   const overlay3d = useMemo(() => {
     if (!image || !showData) return null;
     const [[south, west], [north, east]] = image.bounds as [[number, number], [number, number]];
@@ -240,7 +243,7 @@ export default function IndicatorMap({ area, lang, m, sourceNames }: Props) {
             overlay={overlay3d} boundary={boundary} points={points3d} lines={lines3d} exaggeration={exaggeration} />
         ) : (
         <MapContainer bounds={bbox} boundsOptions={{ padding: [16, 16] }} scrollWheelZoom preferCanvas className="h-[34rem] w-full">
-          {basemap === "satellite" && <TileLayer key="esri" attribution={ESRI_IMAGERY_ATTR} url={ESRI_IMAGERY} maxZoom={19} />}
+          {basemap === "satellite" && <TileLayer key="esri" attribution={ESRI_IMAGERY_ATTR} url={ESRI_IMAGERY} maxNativeZoom={ESRI_NATIVE_MAX} maxZoom={19} />}
           {basemap === "daily" && (
             <TileLayer key={`gibs-${imageryDate}`} attribution={GIBS_ATTR} url={gibsUrl(imageryDate)} maxNativeZoom={9} maxZoom={14} />
           )}
