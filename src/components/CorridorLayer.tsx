@@ -9,7 +9,7 @@ const RAMP: [number, number, number][] = [[253, 230, 138], [245, 158, 11], [220,
 const SPECIES = ["cattle", "sheep", "goats", "camels", "other"] as const;
 
 /** Colour for t in [0, 1] along the traffic ramp. */
-function rampColor(t: number) {
+export function rampColor(t: number) {
   const x = Math.min(1, Math.max(0, t)) * (RAMP.length - 1);
   const i = Math.min(RAMP.length - 2, Math.floor(x));
   const f = x - i;

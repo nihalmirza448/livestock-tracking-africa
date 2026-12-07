@@ -8,7 +8,12 @@ import type { Feature } from "geojson";
 import type { PilotArea } from "@/lib/data";
 import type { Locale, Messages } from "@/lib/i18n";
 import { LAYERS, colorFor, type GridResponse, type Layer } from "@/lib/layers";
-import { CorridorControls, CorridorLines, useCorridorFlows } from "./CorridorLayer";
+import { CorridorControls, CorridorLines, rampColor, useCorridorFlows } from "./CorridorLayer";
+import dynamic from "next/dynamic";
+import type { Map3DLine, Map3DPoint } from "./Map3D";
+
+// MapLibre is large; load it only when the 3D view is opened.
+const Map3D = dynamic(() => import("./Map3D"), { ssr: false, loading: () => <div className="h-[34rem] w-full bg-muted" /> });
 
 type Props = { area: PilotArea; lang: Locale; m: Messages; sourceNames: Record<string, string> };
 
@@ -101,6 +106,8 @@ export default function IndicatorMap({ area, lang, m, sourceNames }: Props) {
   const [probe, setProbe] = useState<{ lat: number; lng: number; v: number | null | undefined } | null>(null);
   const [waterPoints, setWaterPoints] = useState<WaterPoint[]>([]);
   const [showPoints, setShowPoints] = useState(true);
+  const [view3d, setView3d] = useState(false);
+  const [exaggeration, setExaggeration] = useState(2);
   const corridors = useCorridorFlows();
   const layer = LAYERS.find((l) => l.id === layerId)!;
 
@@ -139,6 +146,33 @@ export default function IndicatorMap({ area, lang, m, sourceNames }: Props) {
   const today = new Date().toISOString().slice(0, 10);
   // Daily imagery for the selected date, clamped to the period GIBS covers.
   const imageryDate = res && res.date >= GIBS_FIRST ? (res.date > today ? today : res.date) : today;
+
+  // Inputs for the 3D view, from the same state as the 2D map.
+  const points3d = useMemo<Map3DPoint[]>(() => (showPoints ? waterPoints.map((wp) => ({
+    id: wp.id, lon: wp.lon, lat: wp.lat, color: pointColor(wp),
+    label: [(lang === "ar" ? wp.name_ar : null) ?? wp.name ?? wp.kind, wp.kind,
+      wp.latest && wp.latest.water_fraction !== null
+        ? `${Math.round(wp.latest.water_fraction * 100)}% ${m.waterFraction} · ${wp.latest.obs_date}` : m.noObservation].join("\n"),
+  })) : []), [waterPoints, showPoints, lang, m]);
+  const lines3d = useMemo<Map3DLine[]>(() => (corridors.show ? corridors.corridors.map((c) => {
+    const n = (corridors.week && corridors.totals.get(c.id)?.get(corridors.week)) || 0;
+    const t = Math.sqrt(n / corridors.max);
+    return {
+      id: c.id, geometry: c.geojson, dashed: n === 0,
+      color: n > 0 ? rampColor(t) : "#e5e7eb", width: n > 0 ? 3 + 9 * t : 2.5,
+      label: `${c.name}\n${n > 0 ? `${n} ${m.animalsThisWeek} (${corridors.week})` : m.noFlowsWeek}`,
+    };
+  }) : []), [corridors.show, corridors.corridors, corridors.totals, corridors.week, corridors.max, m]);
+  const base3d = basemap === "daily"
+    ? { tiles: [gibsUrl(imageryDate)], attr: GIBS_ATTR.replace(/&copy;/g, "©"), max: 9 }
+    : basemap === "streets"
+      ? { tiles: ["a", "b", "c"].map((d) => OSM.replace("{s}", d)), attr: OSM_ATTR.replace(/<[^>]+>/g, ""), max: 19 }
+      : { tiles: [ESRI_IMAGERY], attr: ESRI_IMAGERY_ATTR.replace(/&copy;/g, "©").replace(/&mdash;/g, "—"), max: 19 };
+  const overlay3d = useMemo(() => {
+    if (!image || !showData) return null;
+    const [[south, west], [north, east]] = image.bounds as [[number, number], [number, number]];
+    return { url: image.url, south, west, north, east, opacity };
+  }, [image, showData, opacity]);
 
   const onMove = (e: LeafletMouseEvent | null) => {
     if (!e || !res) return setProbe(null);
@@ -183,10 +217,28 @@ export default function IndicatorMap({ area, lang, m, sourceNames }: Props) {
           <input type="checkbox" checked={showPoints} onChange={(e) => setShowPoints(e.target.checked)} className="accent-accent" />
           {m.waterPoints} ({waterPoints.length})
         </label>
-        <span className="text-subtle hidden sm:inline">{m.zoomHint}</span>
+        <label className="flex items-center gap-1 font-medium">
+          <input type="checkbox" checked={view3d} onChange={(e) => setView3d(e.target.checked)} className="accent-accent" />
+          {m.view3d}
+        </label>
+        {view3d && (
+          <label className="flex items-center gap-1">
+            {m.terrainHeight}
+            <input type="range" min={1} max={5} step={0.5} value={exaggeration}
+              onChange={(e) => setExaggeration(Number(e.target.value))} className="w-16 accent-accent" />
+            <span className="tabular-nums">×{exaggeration}</span>
+          </label>
+        )}
+        <span className="text-subtle hidden sm:inline">{view3d ? m.hint3d : m.zoomHint}</span>
       </div>
 
       <div className="relative">
+        {view3d ? (
+          <Map3D bbox={[area.min_lon, area.min_lat, area.max_lon, area.max_lat]}
+            baseTiles={base3d.tiles} baseAttribution={base3d.attr} baseMaxZoom={base3d.max}
+            labelTiles={labels && basemap !== "streets" ? ESRI_LABELS : null}
+            overlay={overlay3d} boundary={boundary} points={points3d} lines={lines3d} exaggeration={exaggeration} />
+        ) : (
         <MapContainer bounds={bbox} boundsOptions={{ padding: [16, 16] }} scrollWheelZoom preferCanvas className="h-[34rem] w-full">
           {basemap === "satellite" && <TileLayer key="esri" attribution={ESRI_IMAGERY_ATTR} url={ESRI_IMAGERY} maxZoom={19} />}
           {basemap === "daily" && (
@@ -225,6 +277,7 @@ export default function IndicatorMap({ area, lang, m, sourceNames }: Props) {
           ))}
           <Probe onMove={onMove} onClick={onMove} />
         </MapContainer>
+        )}
         {(loading || error) && (
           <div className="absolute inset-x-0 top-0 z-[500] p-2 text-xs text-center bg-card/90">
             {loading ? "…" : error === "no grids yet" ? m.noData : error}
