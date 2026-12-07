@@ -19,17 +19,19 @@ class Store:
         self.session.headers.update({"apikey": key, "Content-Type": "application/json"})
 
     def _req(self, method, path, **kw):
-        # Writes are idempotent upserts, so retrying a timed-out request is safe.
-        for attempt in range(4):
+        # Writes are idempotent upserts, so retrying a timed-out request is safe. Seven attempts
+        # (about 3 minutes) ride out the runners' short DNS outages.
+        attempts = 7
+        for attempt in range(attempts):
             try:
                 r = self.session.request(method, f"{self.base}/{path}", timeout=120, **kw)
             except (requests.ConnectionError, requests.Timeout):
-                if attempt == 3:
+                if attempt == attempts - 1:
                     raise
-                time.sleep(5 * 2**attempt)
+                time.sleep(min(60, 5 * 2**attempt))
                 continue
-            if r.status_code >= 500 and attempt < 3:
-                time.sleep(5 * 2**attempt)
+            if r.status_code >= 500 and attempt < attempts - 1:
+                time.sleep(min(60, 5 * 2**attempt))
                 continue
             if not r.ok:
                 raise RuntimeError(f"{method} {path} -> {r.status_code}: {r.text[:500]}")

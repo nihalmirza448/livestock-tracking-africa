@@ -65,4 +65,14 @@ jobs:
           cache: pip
           cache-dependency-path: ingest/requirements.txt
       - run: pip install -r ingest/requirements.txt
+      # Runners intermittently fail to resolve the Supabase host for a few minutes, which used to
+      # fail every source in the run at its first request. Wait it out before starting.
+      - name: Wait for Supabase DNS
+        run: |
+          host=$(python -c "import os, urllib.parse; print(urllib.parse.urlparse(os.environ['SUPABASE_URL']).hostname)")
+          for i in $(seq 1 30); do
+            getent hosts "$host" > /dev/null && exit 0
+            echo "Supabase host not resolving yet ($i/30)"; sleep 10
+          done
+          echo "::warning::Supabase host still not resolving after 5 minutes"
       - run: python -m ingest.run --sources "${{ matrix.source }}" ${{ github.event.inputs.since && format('--since {0}', github.event.inputs.since) || '' }}
