@@ -8,6 +8,7 @@ import type { Feature } from "geojson";
 import type { PilotArea } from "@/lib/data";
 import type { Locale, Messages } from "@/lib/i18n";
 import { LAYERS, colorFor, type GridResponse, type Layer } from "@/lib/layers";
+import { CorridorControls, CorridorLines, useCorridorFlows } from "./CorridorLayer";
 
 type Props = { area: PilotArea; lang: Locale; m: Messages; sourceNames: Record<string, string> };
 
@@ -100,6 +101,7 @@ export default function IndicatorMap({ area, lang, m, sourceNames }: Props) {
   const [probe, setProbe] = useState<{ lat: number; lng: number; v: number | null | undefined } | null>(null);
   const [waterPoints, setWaterPoints] = useState<WaterPoint[]>([]);
   const [showPoints, setShowPoints] = useState(true);
+  const corridors = useCorridorFlows();
   const layer = LAYERS.find((l) => l.id === layerId)!;
 
   useEffect(() => {
@@ -198,6 +200,7 @@ export default function IndicatorMap({ area, lang, m, sourceNames }: Props) {
           ) : (
             <Rectangle bounds={bbox} pathOptions={{ color: basemap === "streets" ? "#1c1917" : "#ffffff", weight: 1.5, fill: false, dashArray: "6 4" }} />
           )}
+          <CorridorLines s={corridors} lang={lang} m={m} />
           {showPoints && waterPoints.map((wp) => (
             <CircleMarker key={wp.id} center={[wp.lat, wp.lon]} radius={6}
               pathOptions={{ color: "#ffffff", weight: 1.5, fillColor: pointColor(wp), fillOpacity: 0.95 }}>
@@ -241,7 +244,9 @@ export default function IndicatorMap({ area, lang, m, sourceNames }: Props) {
         </div>
       </div>
 
-      <div className="p-3 grid gap-3 md:grid-cols-[1fr_auto] items-start text-xs">
+      <CorridorControls s={corridors} lang={lang} m={m} />
+
+      <div className="p-3 grid gap-3 md:grid-cols-[1fr_auto] items-start text-xs border-t border-line">
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <button className="rounded border border-line px-2 py-0.5 disabled:opacity-40" disabled={idx <= 0}

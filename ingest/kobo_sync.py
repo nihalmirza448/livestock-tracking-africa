@@ -65,6 +65,8 @@ def map_flow(sub, points_by_code, users):
         "species": sub.get("species"),
         "head_count": int(sub["head_count"]),
         "direction": sub.get("direction"),
+        # Scanned herd card; the database links it to a registered herd with active consent.
+        "herd_code": sub.get("herd_code") or None,
         "notes": sub.get("notes"),
         "synced_at": datetime.now(timezone.utc).isoformat(),
     }, None

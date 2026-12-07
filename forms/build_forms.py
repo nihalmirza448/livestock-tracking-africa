@@ -64,6 +64,7 @@ flow = META + [
     q("note", "large_count_note", "Large count: please check the number again.", "عدد كبير: يرجى التحقق من الرقم مرة أخرى.",
       relevant="${head_count} > 5000"),
     q("select_one direction", "direction", "Direction of travel", "اتجاه الحركة", required="yes"),
+    q("barcode", "herd_code", "Herd card QR code (only if the herder has a card)", "رمز QR لبطاقة القطيع (فقط إذا كان لدى الراعي بطاقة)"),
     q("geopoint", "location", "Your location", "موقعك", required="yes"),
     q("text", "notes", "Notes (optional)", "ملاحظات (اختياري)"),
 ]

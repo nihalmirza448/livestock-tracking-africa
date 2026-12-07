@@ -352,6 +352,9 @@ def test_kobo_flow_mapping_flags_unknown_user():
     row, why = kobo_sync.map_flow(sub, {"KAD": "mp-1"}, {})
     assert why is None and row["client_id"] == "u1" and row["head_count"] == 120
     assert row["pending_review"] is True and row["enumerator_id"] is None
+    assert row["herd_code"] is None
+    row, _ = kobo_sync.map_flow({**sub, "herd_code": "KAD-0142"}, {"KAD": "mp-1"}, {})
+    assert row["herd_code"] == "KAD-0142"
     row, why = kobo_sync.map_flow({**sub, "monitoring_point": "XXX"}, {"KAD": "mp-1"}, {})
     assert row is None and "XXX" in why
     chk, _ = kobo_sync.map_check({"_uuid": "u2", "_submitted_by": "ahmed", "location": "11.01 29.72 500 5",

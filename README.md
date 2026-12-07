@@ -82,6 +82,26 @@ English second; constraints mirror the database checks). To go live:
 Water points start as a provisional OpenStreetMap seed (`python -m ingest.run --sources
 water_points`); replace with the NIDAA/ministry list when available.
 
+## Herd movement on corridors
+
+Herd identity never comes from the map. Two sources link observations to a herd:
+
+- **Herd cards.** A hub coordinator registers a herd once in `herds` (with a `consent_records` row)
+  and gives the herder a QR card with its code (`KAD-0142`). Enumerators scan it in the flow count
+  form (`herd_code`); the database links the count to the herd only while consent is active.
+  Counts without a card stay anonymous.
+- **Collars.** `devices` / `telemetry_positions`, as before.
+
+Each monitoring point belongs to its nearest corridor within 10 km (`monitoring_point_corridors`).
+The public map reads `corridors_public` (formal and historical corridors only) and
+`corridor_flow_weekly` (weekly head counts per corridor, species and direction; never which herd),
+and draws corridors thicker and redder as more animals pass, with a week slider and play button.
+`read_tracks(from, to)` returns individual collar and herd-card tracks snapped to corridors, with an
+`off_corridor` flag; only `telemetry_viewer` can call it, and every call is logged.
+
+The `corridors` table starts empty: load corridor lines (MultiLineString, EPSG:4326) as an admin
+before the layer shows anything.
+
 ## Local development
 
 ```bash
